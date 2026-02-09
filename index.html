@@ -1,0 +1,398 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Executive Flight Analytics Dashboard</title>
+    <link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@300;400;600&display=swap" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    
+    <style>
+        :root {
+            --bg-dark: #0f172a;       /* Dark Blue Background */
+            --sidebar-bg: #1e293b;    /* Slightly lighter for sidebar */
+            --card-bg: #334155;       /* Card Background */
+            --text-main: #f8fafc;     /* White Text */
+            --text-muted: #94a3b8;    /* Grey Text */
+            --accent: #38bdf8;        /* Light Blue Accent */
+            --danger: #ef4444;        /* Red for critical data */
+            --success: #10b981;       /* Green */
+        }
+
+        body {
+            font-family: 'Sarabun', sans-serif;
+            background-color: var(--bg-dark);
+            color: var(--text-main);
+            margin: 0;
+            display: flex;
+            height: 100vh;
+            overflow: hidden;
+        }
+
+        /* --- 1. Sidebar Navigation --- */
+        .sidebar {
+            width: 280px;
+            background-color: var(--sidebar-bg);
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            border-right: 1px solid #475569;
+            flex-shrink: 0;
+        }
+
+        .logo {
+            font-size: 22px;
+            font-weight: 600;
+            margin-bottom: 40px;
+            color: var(--accent);
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .nav-item {
+            padding: 15px;
+            margin-bottom: 8px;
+            cursor: pointer;
+            border-radius: 8px;
+            color: var(--text-muted);
+            transition: all 0.3s;
+            display: flex;
+            align-items: center;
+            font-size: 16px;
+        }
+
+        .nav-item:hover {
+            background-color: rgba(255,255,255,0.05);
+            color: var(--text-main);
+        }
+
+        .nav-item.active {
+            background-color: var(--accent);
+            color: #0f172a; /* Dark text on bright button */
+            font-weight: 600;
+            box-shadow: 0 4px 12px rgba(56, 189, 248, 0.3);
+        }
+
+        /* --- 2. Main Content Area --- */
+        .main-content {
+            flex-grow: 1;
+            padding: 40px;
+            overflow-y: auto; /* Scrollable content */
+        }
+
+        .section-container {
+            display: none; /* Hidden by default */
+            animation: fadeIn 0.5s ease;
+        }
+
+        .section-container.active {
+            display: block; /* Show when active */
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .header-box {
+            margin-bottom: 30px;
+            border-bottom: 1px solid #475569;
+            padding-bottom: 20px;
+        }
+        
+        .header-box h2 { margin: 0; font-size: 28px; }
+        .header-box p { color: var(--text-muted); margin-top: 5px; font-size: 16px; }
+
+        /* --- 3. Chart Cards --- */
+        .chart-card {
+            background-color: var(--sidebar-bg);
+            border-radius: 16px;
+            padding: 25px;
+            margin-bottom: 30px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.3);
+        }
+
+        .chart-card h3 {
+            margin-top: 0;
+            color: var(--accent);
+            font-size: 18px;
+            margin-bottom: 20px;
+        }
+
+        .chart-container-inner {
+            position: relative;
+            height: 400px; /* Fixed height for consistency */
+            width: 100%;
+        }
+
+        /* Insight Box Style */
+        .insight {
+            background: rgba(56, 189, 248, 0.1); /* Blue tint */
+            border-left: 4px solid var(--accent);
+            padding: 15px;
+            margin-top: 15px;
+            border-radius: 6px;
+            font-size: 15px;
+            color: #e2e8f0;
+        }
+        
+        .insight.danger {
+            background: rgba(239, 68, 68, 0.1); /* Red tint */
+            border-left-color: var(--danger);
+        }
+
+    </style>
+</head>
+<body>
+
+    <div class="sidebar">
+        <div class="logo">✈️ Flight Analyst</div>
+        
+        <div class="nav-item active" onclick="showSection(1)">
+            1. สายการบินที่ "สาย" บ่อย
+        </div>
+        <div class="nav-item" onclick="showSection(2)">
+            2. ช่วงเวลา & ความล่าช้า
+        </div>
+        <div class="nav-item" onclick="showSection(3)">
+            3. สนามบินต้นทาง (Origin)
+        </div>
+        <div class="nav-item" onclick="showSection(4)">
+            4. สาเหตุการดีเลย์
+        </div>
+        <div class="nav-item" onclick="showSection(5)">
+            5. เส้นทางการบิน (Route)
+        </div>
+    </div>
+
+    <div class="main-content">
+
+        <div id="sec-1" class="section-container active">
+            <div class="header-box">
+                <h2>1. สายการบินไหน "สาย" บ่อยที่สุด?</h2>
+                <p>วิเคราะห์ปริมาณเที่ยวบินที่ล่าช้า แยกตามสายการบิน (Airline Performance)</p>
+            </div>
+            <div class="chart-card">
+                <h3>🏆 Ranking: จำนวนครั้งที่ล่าช้าสูงสุด (Top Delayed Airlines)</h3>
+                <div class="chart-container-inner">
+                    <canvas id="chartAirline"></canvas>
+                </div>
+                <div class="insight danger">
+                    <strong>Key Insight:</strong> สายการบิน <b>WN (Southwest Airlines)</b> มีจำนวนเที่ยวบินล่าช้าสูงโดดเด่นที่สุด (>120,000 เที่ยวบิน) ซึ่งมากกว่าอันดับ 2 อย่าง DL เกือบเท่าตัว
+                </div>
+            </div>
+        </div>
+
+        <div id="sec-2" class="section-container">
+            <div class="header-box">
+                <h2>2. "ช่วงเวลา" มีผลต่อความล่าช้าหรือไม่?</h2>
+                <p>ความสัมพันธ์ระหว่างเวลาที่ออกเดินทาง (Departure Time) กับค่าเฉลี่ยความล่าช้า</p>
+            </div>
+            <div class="chart-card">
+                <h3>⏰ Average Arrival Delay by Hour</h3>
+                <div class="chart-container-inner">
+                    <canvas id="chartTime"></canvas>
+                </div>
+                <div class="insight">
+                    <strong>Key Insight:</strong> ช่วงเวลาวิกฤตคือ <b>02:00 - 03:00 น.</b> (ดีเลย์เฉลี่ยพุ่งสูงเกือบ 80 นาที) ในขณะที่ช่วงเช้ามืด (05:00 น.) เป็นช่วงที่การจราจรทางอากาศราบรื่นที่สุด
+                </div>
+            </div>
+        </div>
+
+        <div id="sec-3" class="section-container">
+            <div class="header-box">
+                <h2>3. สนามบินต้นทาง (Origin Airport)</h2>
+                <p>เปรียบเทียบระหว่าง "ความวุ่นวาย (ปริมาณ)" และ "ประสิทธิภาพ (ความล่าช้า)"</p>
+            </div>
+
+            <div class="chart-card">
+                <h3>📊 3.1 สนามบินที่วุ่นวายที่สุด (Most Flights)</h3>
+                <div class="chart-container-inner">
+                    <canvas id="chartAirportVolume"></canvas>
+                </div>
+                <div class="insight">
+                    <strong>Insight:</strong> <b>ATL (Atlanta)</b> ครองแชมป์สนามบินที่มีเที่ยวบินมากที่สุด ตามด้วย ORD และ DFW ซึ่งเป็น Hub หลักของอเมริกา
+                </div>
+            </div>
+
+            <div class="chart-card" style="border-top: 4px solid var(--danger);">
+                <h3>⚠️ 3.2 สนามบินที่มี "ค่าเฉลี่ยดีเลย์" สูงสุด (Highest Avg Delay)</h3>
+                <div class="chart-container-inner">
+                    <canvas id="chartAirportDelay"></canvas>
+                </div>
+                <div class="insight danger">
+                    <strong>Insight:</strong> แม้ ATL จะคนเยอะสุด แต่สนามบินที่เสี่ยงดีเลย์นานที่สุดกลับเป็นสนามบินเล็กอย่าง <b>PPG (Pago Pago)</b> ที่มีค่าเฉลี่ยดีเลย์สูงถึง 35 นาที/เที่ยว
+                </div>
+            </div>
+        </div>
+
+        <div id="sec-4" class="section-container">
+            <div class="header-box">
+                <h2>4. สาเหตุของการดีเลย์ (Reason Analysis)</h2>
+                <p>เจาะลึกต้นตอของปัญหาความล่าช้า (Root Cause Analysis)</p>
+            </div>
+            <div class="chart-card">
+                <h3>🧩 สัดส่วนสาเหตุความล่าช้า (Proportion of Delay Causes)</h3>
+                <div class="chart-container-inner" style="height: 500px;"> <canvas id="chartReasons"></canvas>
+                </div>
+                <div class="insight">
+                    <strong>Key Insight:</strong> สาเหตุอันดับ 1 (39.3%) คือ <b>Late Aircraft</b> (ผลกระทบลูกโซ่จากเที่ยวบินก่อนหน้า) รองลงมาคือปัญหาจากสายการบินเอง (31.7%) ส่วนสภาพอากาศมีผลน้อยมาก (5.4%)
+                </div>
+            </div>
+        </div>
+
+        <div id="sec-5" class="section-container">
+            <div class="header-box">
+                <h2>5. เส้นทางการบิน (Route Analysis)</h2>
+                <p>วิเคราะห์เส้นทางยอดนิยม vs เส้นทางวิกฤต</p>
+            </div>
+
+            <div class="chart-card">
+                <h3>✈️ 5.1 เส้นทางยอดฮิต (Most Popular Routes)</h3>
+                <div class="chart-container-inner">
+                    <canvas id="chartRoutePop"></canvas>
+                </div>
+                <div class="insight">
+                    <strong>Insight:</strong> เส้นทางเชื่อมต่อระหว่างเมืองใหญ่ (Hub-to-Hub) อย่าง <b>JFK ↔ LAX</b> มีจำนวนเที่ยวบินหนาแน่นที่สุด
+                </div>
+            </div>
+
+            <div class="chart-card" style="border-top: 4px solid var(--danger);">
+                <h3>☠️ 5.2 เส้นทางวิกฤต: ดีเลย์โหดที่สุด (Highest Avg Delay)</h3>
+                <div class="chart-container-inner">
+                    <canvas id="chartRouteDelay"></canvas>
+                </div>
+                <div class="insight danger">
+                    <strong>Critical Alert:</strong> เส้นทาง <b>IAD ➝ TTN</b> มีค่าเฉลี่ยความล่าช้าสูงผิดปกติถึง <b>380 นาที (กว่า 6 ชั่วโมง)</b> ควรหลีกเลี่ยงหรือตรวจสอบด่วน
+                </div>
+            </div>
+        </div>
+
+    </div>
+
+    <script>
+        // --- 1. System Config ---
+        Chart.defaults.font.family = 'Sarabun';
+        Chart.defaults.color = '#94a3b8';
+        Chart.defaults.borderColor = '#475569';
+
+        // --- 2. Navigation Function ---
+        function showSection(secId) {
+            // Hide all sections
+            document.querySelectorAll('.section-container').forEach(el => el.classList.remove('active'));
+            // Remove active class from nav items
+            document.querySelectorAll('.nav-item').forEach(el => el.classList.remove('active'));
+
+            // Activate chosen section
+            document.getElementById('sec-' + secId).classList.add('active');
+            // Activate chosen button (finding by index - 1)
+            document.querySelectorAll('.nav-item')[secId - 1].classList.add('active');
+        }
+
+        // --- 3. Chart Data & Rendering ---
+
+        // 3.1 Airline Chart
+        new Chart(document.getElementById('chartAirline'), {
+            type: 'bar',
+            data: {
+                labels: ['WN', 'DL', 'EV', 'OO', 'AA', 'UA', 'US', 'MQ', 'B6', 'AS'],
+                datasets: [{
+                    label: 'Number of Delayed Flights',
+                    data: [125000, 75000, 68000, 62000, 58000, 54000, 44000, 44000, 32000, 15000],
+                    backgroundColor: ['#ef4444', '#38bdf8', '#38bdf8', '#38bdf8', '#38bdf8', '#38bdf8', '#38bdf8', '#38bdf8', '#38bdf8', '#38bdf8'],
+                }]
+            },
+            options: { indexAxis: 'y', responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } } }
+        });
+
+        // 3.2 Time Chart
+        new Chart(document.getElementById('chartTime'), {
+            type: 'line',
+            data: {
+                labels: ['00:00', '02:00', '04:00', '06:00', '08:00', '10:00', '12:00', '14:00', '16:00', '18:00', '20:00', '22:00', '23:00'],
+                datasets: [{
+                    label: 'Avg Delay (Minutes)',
+                    data: [42, 79, 0, -5, -2, 2, 5, 8, 9, 11, 16, 25, 48],
+                    borderColor: '#ef4444',
+                    backgroundColor: 'rgba(239, 68, 68, 0.2)',
+                    fill: true,
+                    tension: 0.4
+                }]
+            },
+            options: { responsive: true, maintainAspectRatio: false }
+        });
+
+        // 3.3.1 Airport Volume
+        new Chart(document.getElementById('chartAirportVolume'), {
+            type: 'bar',
+            data: {
+                labels: ['ATL', 'ORD', 'DFW', 'DEN', 'LAX', 'PHX', 'SFO', 'IAH', 'LAS', 'MCO'],
+                datasets: [{
+                    label: 'Total Flights',
+                    data: [105000, 90000, 85000, 70000, 68000, 60000, 58000, 55000, 52000, 50000],
+                    backgroundColor: '#38bdf8'
+                }]
+            },
+            options: { responsive: true, maintainAspectRatio: false }
+        });
+
+        // 3.3.2 Airport Delay (High Risk)
+        new Chart(document.getElementById('chartAirportDelay'), {
+            type: 'bar',
+            data: {
+                labels: ['PPG', 'TTN', 'ILG', 'UST', 'ADK', 'CEC', 'OTH', 'LWB', 'JAC', 'GUM'],
+                datasets: [{
+                    label: 'Avg Delay (Minutes)',
+                    data: [35, 27, 26, 22, 21, 20, 19, 18, 17, 16],
+                    backgroundColor: '#ef4444' // Red for danger
+                }]
+            },
+            options: { responsive: true, maintainAspectRatio: false }
+        });
+
+        // 3.4 Reasons
+        new Chart(document.getElementById('chartReasons'), {
+            type: 'doughnut',
+            data: {
+                labels: ['Late Aircraft (39.3%)', 'Airline (31.7%)', 'Air System (23.5%)', 'Weather (5.4%)', 'Security (0.1%)'],
+                datasets: [{
+                    data: [39.3, 31.7, 23.5, 5.4, 0.1],
+                    backgroundColor: ['#ef4444', '#f59e0b', '#38bdf8', '#10b981', '#64748b'],
+                    borderWidth: 0
+                }]
+            },
+            options: { responsive: true, maintainAspectRatio: false }
+        });
+
+        // 3.5.1 Popular Routes
+        new Chart(document.getElementById('chartRoutePop'), {
+            type: 'bar',
+            data: {
+                labels: ['JFK-LAX', 'LAX-JFK', 'SFO-LAX', 'LAX-SFO', 'LAX-LAS', 'LAS-LAX', 'LGA-ORD', 'ORD-LGA', 'HNL-OGG', 'OGG-HNL'],
+                datasets: [{
+                    label: 'Flight Count',
+                    data: [1300, 1300, 1200, 1200, 1100, 1100, 1050, 1050, 1000, 1000],
+                    backgroundColor: '#10b981' // Green for popularity/good
+                }]
+            },
+            options: { indexAxis: 'y', responsive: true, maintainAspectRatio: false }
+        });
+
+        // 3.5.2 Critical Routes
+        new Chart(document.getElementById('chartRouteDelay'), {
+            type: 'bar',
+            data: {
+                labels: ['IAD-TTN', 'RIC-CAE', 'JAC-JFK', 'TTN-MSP', 'TTN-DTW', 'DTW-TTN', 'ATL-ELM', 'JFK-JAC', 'MSP-TTN', 'SFO-CEC'],
+                datasets: [{
+                    label: 'Avg Delay (Minutes)',
+                    data: [380, 230, 150, 135, 115, 110, 90, 85, 80, 75],
+                    backgroundColor: '#ef4444' // Red for danger
+                }]
+            },
+            options: { indexAxis: 'y', responsive: true, maintainAspectRatio: false }
+        });
+
+    </script>
+</body>
+</html>
